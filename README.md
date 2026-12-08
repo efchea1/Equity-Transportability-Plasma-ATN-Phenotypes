@@ -21,7 +21,7 @@ Do plasma Alzheimer's biomarkers work equally well for everyone, and do findings
 Blood tests for amyloid (A), tau (T) and neurodegeneration (N) are moving toward routine use, but their cutoffs were set in clinic and research samples that are mostly White, highly educated and recruited by convenience. Two questions follow:
 
 - **Fairness:** does an ATN-based flag catch cognitive impairment equally well across race/ethnicity, sex and education?
-- **Transportability:** do biomarker–cognition associations change when the sample is weighted to represent the US population aged 50 and over?
+- **Transportability:** do biomarker-cognition associations change when the sample is weighted to represent the US population aged 50 and over?
 
 ## What I built
 
@@ -29,7 +29,7 @@ One R Markdown pipeline (`Code/Equity_Study.Rmd`) that:
 
 1. **Classifies ATN status** and an "AD pathology" flag (A+ and T+) for each participant.
 2. **Weights to the US population** with the HRS survey design (`PVBSWGTR`, strata, clusters) and compares weighted with unweighted prevalence and associations.
-3. **Measures fairness** of the A+T+ flag for 2016 cognitive impairment (Langa–Weir CIND or dementia): sensitivity, false-positive rate, PPV and NPV by race/ethnicity, sex, race × sex and education, with 95% confidence intervals.
+3. **Measures fairness** of the A+T+ flag for 2016 cognitive impairment (Langa-Weir CIND or dementia): sensitivity, false-positive rate, PPV and NPV by race/ethnicity, sex, race × sex and education, with 95% confidence intervals.
 4. **Checks calibration** by race/ethnicity, race-specific cutpoints, biomarker × race and × education interactions, vascular adjustment, and sensitivity to cutpoints and missing data.
 
 ## Screenshots
@@ -40,7 +40,7 @@ One R Markdown pipeline (`Code/Equity_Study.Rmd`) that:
 
 **Weighted vs. unweighted associations with 2016 cognition.** Tau positivity is linked to lower scores in both; the neurodegeneration association weakens after weighting, and amyloid shows no clear association either way. ATN prevalence barely moves with weighting (A+T+: 12.1% unweighted, 11.6% weighted).
 
-![Weighted and unweighted biomarker–cognition coefficients](Figures/PNG_Figures/Figure_Transportability_Forest.png)
+![Weighted and unweighted biomarker-cognition coefficients](Figures/PNG_Figures/Figure_Transportability_Forest.png)
 
 **Fairness metrics by group.** The A+T+ flag catches about twice as many impaired White participants as impaired Black or Hispanic participants, but it also raises more false alarms among White participants.
 
@@ -50,13 +50,13 @@ One R Markdown pipeline (`Code/Equity_Study.Rmd`) that:
 
 | Group | Impaired | Sensitivity (TPR) | False-positive rate | PPV |
 |---|---|---|---|---|
-| White | 15% | 23.4% (19.7–27.6) | 12.9% (11.6–14.3) | 24.5% (20.7–28.9) |
-| Black | 31% | 11.4% (7.9–16.2) | 7.6% (5.6–10.2) | 40.0% (29.0–52.1) |
-| Hispanic | 31% | 11.7% (8.0–16.8) | 4.6% (3.0–6.9) | 53.3% (39.1–67.1) |
+| White | 15% | 23.4% (19.7-27.6) | 12.9% (11.6-14.3) | 24.5% (20.7-28.9) |
+| Black | 31% | 11.4% (7.9-16.2) | 7.6% (5.6-10.2) | 40.0% (29.0-52.1) |
+| Hispanic | 31% | 11.7% (8.0-16.8) | 4.6% (3.0-6.9) | 53.3% (39.1-67.1) |
 
-95% Wilson intervals, computed from the counts in `Tables/Table_Fairness_Metrics_Race.csv`. The White–Black gap in sensitivity is 12.0 points (95% CI 6.0 to 17.5), and the male–female gap is 8.2 points (3.2 to 13.3).
+95% Wilson intervals, computed from the counts in `Tables/Table_Fairness_Metrics_Race.csv`. The White-Black gap in sensitivity is 12.0 points (95% CI 6.0 to 17.5), and the male-female gap is 8.2 points (3.2 to 13.3).
 
-The gap is real, but "the biomarker is less sensitive for Black and Hispanic adults" is only part of the story. Black and Hispanic participants were twice as likely to be classed as impaired, yet less often A+T+. When they were flagged, the flag was more often right (higher PPV, lower false-positive rate). Much of the impairment in these groups is not explained by amyloid and tau, which points to other causes of low cognitive scores (vascular disease, education and test bias in the Langa–Weir measure) as much as to the blood test. The same pooled model under-predicts impairment for Black and Hispanic participants (mean predicted 19% vs. 31% observed) and over-predicts it for White participants (21% vs. 15%).
+The gap is real, but "the biomarker is less sensitive for Black and Hispanic adults" is only part of the story. Black and Hispanic participants were twice as likely to be classed as impaired, yet less often A+T+. When they were flagged, the flag was more often right (higher PPV, lower false-positive rate). Much of the impairment in these groups is not explained by amyloid and tau, which points to other causes of low cognitive scores (vascular disease, education and test bias in the Langa-Weir measure) as much as to the blood test. The same pooled model under-predicts impairment for Black and Hispanic participants (mean predicted 19% vs. 31% observed) and over-predicts it for White participants (21% vs. 15%).
 
 ## What broke + the fix
 
