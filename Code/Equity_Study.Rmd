@@ -5,6 +5,12 @@ date: "`r Sys.Date()`"
 output: html_document
 ---
 
+```{r root-dir, include=FALSE}
+# Run every chunk from the repository root so Data/, Tables/, Figures/ and Results/
+# resolve the same way whether the report is knitted or run chunk by chunk.
+knitr::opts_knit$set(root.dir = normalizePath(".."))
+```
+
 # LIBRARIES & SETUP
 
 ```{r}
@@ -35,11 +41,11 @@ library(plotROC)
 library(ROCR)
 
 # Create output directories
-dir.create("tables", showWarnings = FALSE)
-dir.create("results", showWarnings = FALSE)
-dir.create("figures", showWarnings = FALSE)
-dir.create("figures/png", showWarnings = FALSE, recursive = TRUE)
-dir.create("figures/tiff", showWarnings = FALSE, recursive = TRUE)
+# Output folders (same names as in the repository)
+dir.create("Tables", showWarnings = FALSE)
+dir.create("Results", showWarnings = FALSE)
+dir.create("Figures/PNG_Figures", showWarnings = FALSE, recursive = TRUE)
+dir.create("Figures/TIFF_Figures", showWarnings = FALSE, recursive = TRUE)
 
 # Set ggplot theme
 theme_set(
@@ -67,9 +73,9 @@ set.seed(2026)
 #############################################
 
 # Raw HRS files
-trk2020        <- read_sas("trk2020tr_r.sas7bdat") # trk2020: HRS tracker file with demographics, weights, strata, PSU
-neurobiomarker <- read_sas("neurobiomarker_sithara.sas7bdat") # neurobiomarker: plasma ATN biomarkers (Aβ42/40, pTau181, NfL, GFAP)
-cogimp         <- read_sas("cogimp9220a_r.sas7bdat") # cogimp: cognitive impairment classification (Langa-Weir)
+trk2020        <- read_sas(file.path("Data", "trk2020tr_r.sas7bdat")) # trk2020: HRS tracker file with demographics, weights, strata, PSU
+neurobiomarker <- read_sas(file.path("Data", "neurobiomarker_sithara.sas7bdat")) # neurobiomarker: plasma ATN biomarkers (Aβ42/40, pTau181, NfL, GFAP)
+cogimp         <- read_sas(file.path("Data", "cogimp9220a_r.sas7bdat")) # cogimp: cognitive impairment classification (Langa-Weir)
 
 n_trk_initial <- nrow(trk2020)
 n_bio_initial <- nrow(neurobiomarker)
@@ -95,7 +101,7 @@ neurobiomarker <- neurobiomarker %>%
 ```{r}
 # 2016 vascular conditions data
 health2016 <- read_fwf(
-  file = "H16C_R.da",
+  file = file.path("Data", "H16C_R.da"),
   fwf_positions(
     start = c(1, 7, 26, 28, 124),
     end   = c(6, 9, 26, 28, 124),
@@ -243,6 +249,12 @@ final <- final %>%
 # A+: AB42/40 < 0.063 
 # T+: pTau181 > 2.5 pg/mL 
 # N+: NfL > 20 pg/mL or GFAP > 100 pg/mL
+#
+# NOTE: these differ on purpose from the two companion repositories (Scalable Plasma
+# Biomarker Phenotyping; ATN vs. Machine-Learned Phenotypes), which use AB42/40 < 0.067,
+# pTau181 > 2.2 pg/mL and NfL > 20 pg/mL alone. The preprint's results depend on the
+# cutoffs below, so they are kept. None was set on the HRS assays (plasma Simoa; pTau181
+# in serum): treat all of them as provisional.
 
 final <- final %>%
   mutate(
@@ -317,6 +329,8 @@ final <- final %>%
       RACE == 7 ~ "Other",
       TRUE ~ "Other"
     ),
+    # Race_Ethnicity stays a character column, so models use alphabetical order and
+    # Black is the reference group in every regression table (not White).
 
     Sex = factor(GENDER, levels = c(1, 2), labels = c("Male", "Female")),
 
@@ -370,7 +384,9 @@ final <- final %>%
       TRUE ~ FALSE
     ),
 
-    CogImp_2016 = Dementia_IMP_2016 %in% c("CIND", "Dementia"),
+    # %in% turns a missing status into FALSE (not impaired); keep it missing instead
+    CogImp_2016 = ifelse(is.na(Dementia_IMP_2016), NA,
+                         Dementia_IMP_2016 %in% c("CIND", "Dementia")),
 
     Dementia_Progression = case_when(
       is.na(Dementia_IMP_2016) | is.na(Dementia_IMP_2020) ~ NA_character_,
@@ -415,7 +431,7 @@ missingness_summary <- final %>%
     N_Complete       = sum(Complete_Case)
   )
 
-write.csv(missingness_summary, "tables/missingness_summary.csv", row.names = FALSE)
+write.csv(missingness_summary, "Tables/missingness_summary.csv", row.names = FALSE)
 print(missingness_summary)
 ```
 
@@ -510,8 +526,8 @@ race_summary <- race_total %>%
   arrange(desc(N_Total))
 
 # Save tables
-write.csv(race_summary, "tables/Table_Race_Summary.csv", row.names = FALSE)
-write.csv(race_sex_counts, "tables/Table_Race_Sex_Summary.csv", row.names = FALSE)
+write.csv(race_summary, "Tables/Table_Race_Summary.csv", row.names = FALSE)
+write.csv(race_sex_counts, "Tables/Table_Race_Sex_Summary.csv", row.names = FALSE)
 
 # Display nicely
 kable(race_summary, digits = 0,
@@ -580,7 +596,7 @@ transportability_ad <- unweighted_ad %>%
     Ratio      = Weighted_Pct / Unweighted_Pct
   )
 
-write.csv(transportability_ad, "tables/Table_Transportability_AD_Prevalence.csv", row.names = FALSE)
+write.csv(transportability_ad, "Tables/Table_Transportability_AD_Prevalence.csv", row.names = FALSE)
 
 kable(transportability_ad, digits = 2,
       caption = "Table 2: AD Pathology Prevalence - Weighted vs Unweighted") %>%
@@ -628,7 +644,7 @@ transportability_assoc <- bind_rows(unwt_results, wt_results) %>%
     P_Value   = p.value
   )
 
-write.csv(transportability_assoc, "tables/Table_Transportability_Associations.csv", row.names = FALSE)
+write.csv(transportability_assoc, "Tables/Table_Transportability_Associations.csv", row.names = FALSE)
 
 kable(transportability_assoc, digits = 3,
       caption = "Table 3: Biomarker-Cognition Associations - Weighted vs Unweighted") %>%
@@ -668,10 +684,10 @@ p_forest <- ggplot(plot_data, aes(x = Estimate, y = Biomarker, color = Model)) +
 
 print(p_forest)
 
-ggsave("figures/png/Figure_Transportability_Forest.png", p_forest,
+ggsave("Figures/PNG_Figures/Figure_Transportability_Forest.png", p_forest,
        width = 10, height = 6, dpi = 300)
 
-ggsave("figures/tiff/Figure_Transportability_Forest.tiff", p_forest,
+ggsave("Figures/TIFF_Figures/Figure_Transportability_Forest.tiff", p_forest,
        width = 10, height = 6, dpi = 300, compression = "lzw")
 ```
 
@@ -798,7 +814,7 @@ intersectional_n <- final %>%
     .groups         = "drop"
   )
 
-write.csv(intersectional_n, "tables/Table_Intersectional_Sample_Sizes.csv", row.names = FALSE)
+write.csv(intersectional_n, "Tables/Table_Intersectional_Sample_Sizes.csv", row.names = FALSE)
 
 knitr::kable(
   intersectional_n,
@@ -820,7 +836,7 @@ intersectional_atn <- final %>%
   ) %>%
   dplyr::ungroup()
 
-write.csv(intersectional_atn, "tables/Table_Intersectional_ATN_Prevalence.csv", row.names = FALSE)
+write.csv(intersectional_atn, "Tables/Table_Intersectional_ATN_Prevalence.csv", row.names = FALSE)
 
 knitr::kable(
   intersectional_atn,
@@ -846,9 +862,9 @@ p_intersectional_bio <- plot_biomarkers(
 
 print(p_intersectional_bio)
 
-ggplot2::ggsave("figures/png/Figure_Intersectional_Biomarkers.png", p_intersectional_bio,
+ggplot2::ggsave("Figures/PNG_Figures/Figure_Intersectional_Biomarkers.png", p_intersectional_bio,
                 width = 12, height = 10, dpi = 300)
-ggplot2::ggsave("figures/tiff/Figure_Intersectional_Biomarkers.tiff", p_intersectional_bio,
+ggplot2::ggsave("Figures/TIFF_Figures/Figure_Intersectional_Biomarkers.tiff", p_intersectional_bio,
                 width = 12, height = 10, dpi = 300, compression = "lzw")
 
 # ---------------------------------------------------------
@@ -916,7 +932,7 @@ if (nrow(roc_results) == 0) {
 }
 
 # Save results
-write.csv(roc_results, "tables/Table_Intersectional_ROC.csv", row.names = FALSE)
+write.csv(roc_results, "Tables/Table_Intersectional_ROC.csv", row.names = FALSE)
 
 # Display table only if non-empty
 if (nrow(roc_results) > 0) {
@@ -954,9 +970,9 @@ if (nrow(roc_results) > 0) {
   
   print(p_roc)
   
-  ggplot2::ggsave("figures/png/Figure_Intersectional_ROC.png", p_roc,
+  ggplot2::ggsave("Figures/PNG_Figures/Figure_Intersectional_ROC.png", p_roc,
                   width = 12, height = 8, dpi = 300)
-  ggplot2::ggsave("figures/tiff/Figure_Intersectional_ROC.tiff", p_roc,
+  ggplot2::ggsave("Figures/TIFF_Figures/Figure_Intersectional_ROC.tiff", p_roc,
                   width = 12, height = 8, dpi = 300, compression = "lzw")
 }
 ```
@@ -1004,7 +1020,7 @@ edu_atn <- final %>%
   ) %>%
   ungroup()
 
-write.csv(edu_atn, "tables/Table_Education_ATN_Prevalence.csv", row.names = FALSE)
+write.csv(edu_atn, "Tables/Table_Education_ATN_Prevalence.csv", row.names = FALSE)
 
 kable(edu_atn, digits = 2,
       caption = "Table 7: ATN Prevalence by Education Level") %>%
@@ -1053,9 +1069,9 @@ p_edu_bio <- ggplot(plot_data_edu, aes(x = Education, y = Value, fill = Educatio
 
 print(p_edu_bio)
 
-ggsave("figures/png/Figure_Education_Biomarkers.png", p_edu_bio,
+ggsave("Figures/PNG_Figures/Figure_Education_Biomarkers.png", p_edu_bio,
        width = 12, height = 10, dpi = 300)
-ggsave("figures/tiff/Figure_Education_Biomarkers.tiff", p_edu_bio,
+ggsave("Figures/TIFF_Figures/Figure_Education_Biomarkers.tiff", p_edu_bio,
        width = 12, height = 10, dpi = 300, compression = "lzw")
 
 # ---------------------------------------------------------
@@ -1100,7 +1116,7 @@ edu_stratified <- bind_rows(edu_models_results) %>%
     P_Value  = p.value
   )
 
-write.csv(edu_stratified, "tables/Table_Education_Stratified_Associations.csv", row.names = FALSE)
+write.csv(edu_stratified, "Tables/Table_Education_Stratified_Associations.csv", row.names = FALSE)
 
 kable(edu_stratified, digits = 3,
       caption = "Table 8: Biomarker–Cognition Associations Stratified by Education") %>%
@@ -1134,7 +1150,7 @@ interaction_results <- tidy(interaction_model, conf.int = TRUE) %>%
     P_Value  = p.value
   )
 
-write.csv(interaction_results, "tables/Table_Education_Interactions.csv", row.names = FALSE)
+write.csv(interaction_results, "Tables/Table_Education_Interactions.csv", row.names = FALSE)
 
 kable(interaction_results, digits = 3,
       caption = "Table 9: Education × Biomarker Interactions") %>%
@@ -1167,9 +1183,9 @@ p_edu_forest <- ggplot(
 
 print(p_edu_forest)
 
-ggsave("figures/png/Figure_Education_Forest.png", p_edu_forest,
+ggsave("Figures/PNG_Figures/Figure_Education_Forest.png", p_edu_forest,
        width = 12, height = 8, dpi = 300)
-ggsave("figures/tiff/Figure_Education_Forest.tiff", p_edu_forest,
+ggsave("Figures/TIFF_Figures/Figure_Education_Forest.tiff", p_edu_forest,
        width = 12, height = 8, dpi = 300, compression = "lzw")
 ```
 
@@ -1182,6 +1198,39 @@ ggsave("figures/tiff/Figure_Education_Forest.tiff", p_edu_forest,
 #############################################
 
 ## 4A. Define Prediction and Outcome
+
+# 95% Wilson score interval for a proportion x / n
+wilson_ci <- function(x, n, z = qnorm(0.975)) {
+  p <- x / n
+  centre <- (p + z^2 / (2 * n)) / (1 + z^2 / n)
+  half   <- z * sqrt(p * (1 - p) / n + z^2 / (4 * n^2)) / (1 + z^2 / n)
+  cbind(lower = ifelse(n > 0, centre - half, NA), upper = ifelse(n > 0, centre + half, NA))
+}
+
+# Newcombe (hybrid score) 95% CI for a difference of two proportions
+newcombe_diff <- function(x1, n1, x2, n2) {
+  p1 <- x1 / n1; p2 <- x2 / n2
+  c1 <- wilson_ci(x1, n1); c2 <- wilson_ci(x2, n2)
+  d <- p1 - p2
+  c(diff  = d,
+    lower = d - sqrt((p1 - c1[1, "lower"])^2 + (c2[1, "upper"] - p2)^2),
+    upper = d + sqrt((c1[1, "upper"] - p1)^2 + (p2 - c2[1, "lower"])^2))
+}
+
+# Adds Wilson CIs for TPR, FPR and PPV, and the impairment rate, to a fairness table
+add_fairness_cis <- function(tab) {
+  tpr <- wilson_ci(tab$TP, tab$TP + tab$FN)
+  fpr <- wilson_ci(tab$FP, tab$FP + tab$TN)
+  ppv <- wilson_ci(tab$TP, tab$TP + tab$FP)
+  tab %>%
+    mutate(
+      TPR_lower = round(tpr[, "lower"], 3), TPR_upper = round(tpr[, "upper"], 3),
+      FPR_lower = round(fpr[, "lower"], 3), FPR_upper = round(fpr[, "upper"], 3),
+      PPV_lower = round(ppv[, "lower"], 3), PPV_upper = round(ppv[, "upper"], 3),
+      Impairment_Rate = round((TP + FN) / N, 3),
+      Pct_A_T_Positive = round((TP + FP) / N, 3)
+    )
+}
 
 final <- final %>%
   mutate(
@@ -1207,9 +1256,10 @@ fairness_by_race <- final %>%
     Accuracy = (TP + TN) / N,
     .groups  = "drop"
   ) %>%
-  mutate(across(where(is.numeric) & !N, ~round(., 3)))
+  mutate(across(where(is.numeric) & !N, ~round(., 3))) %>%
+  add_fairness_cis()
 
-write.csv(fairness_by_race, "tables/Table_Fairness_Metrics_Race.csv", row.names = FALSE)
+write.csv(fairness_by_race, "Tables/Table_Fairness_Metrics_Race.csv", row.names = FALSE)
 
 kable(fairness_by_race, digits = 3,
       caption = "Table 10: Fairness Metrics by Race/Ethnicity") %>%
@@ -1233,9 +1283,10 @@ fairness_by_sex <- final %>%
     Accuracy = (TP + TN) / N,
     .groups  = "drop"
   ) %>%
-  mutate(across(where(is.numeric) & !N, ~round(., 3)))
+  mutate(across(where(is.numeric) & !N, ~round(., 3))) %>%
+  add_fairness_cis()
 
-write.csv(fairness_by_sex, "tables/Table_Fairness_Metrics_Sex.csv", row.names = FALSE)
+write.csv(fairness_by_sex, "Tables/Table_Fairness_Metrics_Sex.csv", row.names = FALSE)
 
 kable(fairness_by_sex, digits = 3,
       caption = "Table 11: Fairness Metrics by Sex") %>%
@@ -1263,9 +1314,10 @@ fairness_intersectional <- final %>%
     Accuracy = (TP + TN) / N,
     .groups  = "drop"
   ) %>%
-  mutate(across(where(is.numeric) & !N, ~round(., 3)))
+  mutate(across(where(is.numeric) & !N, ~round(., 3))) %>%
+  add_fairness_cis()
 
-write.csv(fairness_intersectional, "tables/Table_Fairness_Metrics_Intersectional.csv", row.names = FALSE)
+write.csv(fairness_intersectional, "Tables/Table_Fairness_Metrics_Intersectional.csv", row.names = FALSE)
 
 kable(fairness_intersectional, digits = 3,
       caption = "Table 12: Fairness Metrics by Race × Sex") %>%
@@ -1273,23 +1325,28 @@ kable(fairness_intersectional, digits = 3,
 
 ## 4E. Disparities
 
-white_tpr    <- fairness_by_race$TPR[fairness_by_race$Race_Ethnicity == "White"]
-black_tpr    <- fairness_by_race$TPR[fairness_by_race$Race_Ethnicity == "Black"]
-hispanic_tpr <- fairness_by_race$TPR[fairness_by_race$Race_Ethnicity == "Hispanic"]
+# TPR differences with Newcombe 95% CIs, computed from the counts (not rounded rates).
+# Read them next to FPR and PPV: a lower TPR with a lower FPR and higher PPV means the
+# A+T+ rule flags fewer people in that group, not that it is less accurate overall.
+tpr_diff <- function(tab, col, g1, g2) {
+  a <- tab[tab[[col]] == g1, ]; b <- tab[tab[[col]] == g2, ]
+  newcombe_diff(a$TP, a$TP + a$FN, b$TP, b$TP + b$FN)
+}
+disparity_rows <- rbind(
+  tpr_diff(fairness_by_race, "Race_Ethnicity", "White", "Black"),
+  tpr_diff(fairness_by_race, "Race_Ethnicity", "White", "Hispanic"),
+  tpr_diff(fairness_by_sex,  "Sex",            "Male",  "Female")
+)
 
 disparities <- data.frame(
   Comparison = c("White - Black", "White - Hispanic", "Male - Female"),
   Metric     = "TPR",
-  Disparity  = c(
-    white_tpr - black_tpr,
-    white_tpr - hispanic_tpr,
-    fairness_by_sex$TPR[fairness_by_sex$Sex == "Male"] -
-      fairness_by_sex$TPR[fairness_by_sex$Sex == "Female"]
-  )
-) %>%
-  mutate(Disparity = round(Disparity, 3))
+  Disparity  = round(disparity_rows[, "diff"], 3),
+  CI_lower   = round(disparity_rows[, "lower"], 3),
+  CI_upper   = round(disparity_rows[, "upper"], 3)
+)
 
-write.csv(disparities, "tables/Table_Fairness_Disparities.csv", row.names = FALSE)
+write.csv(disparities, "Tables/Table_Fairness_Disparities.csv", row.names = FALSE)
 
 kable(disparities, digits = 3,
       caption = "Table 13: Fairness Disparities (TPR Differences)") %>%
@@ -1331,9 +1388,9 @@ p_fairness <- ggplot(
 
 print(p_fairness)
 
-ggsave("figures/png/Figure_Fairness_Metrics.png", p_fairness,
+ggsave("Figures/PNG_Figures/Figure_Fairness_Metrics.png", p_fairness,
        width = 12, height = 8, dpi = 300)
-ggsave("figures/tiff/Figure_Fairness_Metrics.tiff", p_fairness,
+ggsave("Figures/TIFF_Figures/Figure_Fairness_Metrics.tiff", p_fairness,
        width = 12, height = 8, dpi = 300, compression = "lzw")
 ```
 
@@ -1361,7 +1418,7 @@ missingness_demo <- final %>%
   ) %>%
   arrange(desc(Pct_Missing_Any))
 
-write.csv(missingness_demo, "tables/Table_Missingness_by_Demographics.csv", row.names = FALSE)
+write.csv(missingness_demo, "Tables/Table_Missingness_by_Demographics.csv", row.names = FALSE)
 
 kable(missingness_demo, digits = 2,
       caption = "Table 14: Biomarker Missingness by Race/Ethnicity and Sex") %>%
@@ -1383,7 +1440,7 @@ missingness_edu <- final %>%
     .groups         = "drop"
   )
 
-write.csv(missingness_edu, "tables/Table_Missingness_by_Education.csv", row.names = FALSE)
+write.csv(missingness_edu, "Tables/Table_Missingness_by_Education.csv", row.names = FALSE)
 
 kable(missingness_edu, digits = 2,
       caption = "Table 15: Biomarker Missingness by Education Level") %>%
@@ -1478,7 +1535,7 @@ comparison_sensitivity <- bind_rows(
   sensitivity_results
 )
 
-write.csv(comparison_sensitivity, "tables/Table_Sensitivity_Missingness.csv", row.names = FALSE)
+write.csv(comparison_sensitivity, "Tables/Table_Sensitivity_Missingness.csv", row.names = FALSE)
 
 kable(comparison_sensitivity, digits = 3,
       caption = "Table 16: Sensitivity Analysis — Missingness-Adjusted Weights") %>%
@@ -1524,9 +1581,9 @@ p_missingness <- ggplot(
 
 print(p_missingness)
 
-ggsave("figures/png/Figure_Missingness.png", p_missingness,
+ggsave("Figures/PNG_Figures/Figure_Missingness.png", p_missingness,
        width = 12, height = 8, dpi = 300)
-ggsave("figures/tiff/Figure_Missingness.tiff", p_missingness,
+ggsave("Figures/TIFF_Figures/Figure_Missingness.tiff", p_missingness,
        width = 12, height = 8, dpi = 300, compression = "lzw")
 ```
 
@@ -1568,7 +1625,7 @@ tab1_wt_df   <- print(tab1_wt, printToggle = FALSE)
 table1_combined <- cbind(tab1_unwt_df, tab1_wt_df)
 colnames(table1_combined) <- c("Unweighted", "Weighted")
 
-write.csv(table1_combined, "tables/Table1_Sample_Characteristics.csv")
+write.csv(table1_combined, "Tables/Table1_Sample_Characteristics.csv")
 
 kable(table1_combined,
       caption = "Table 1: Sample Characteristics (Weighted vs Unweighted)") %>%
@@ -1598,7 +1655,7 @@ cog_by_atn <- final %>%
   ) %>%
   arrange(desc(Mean_Cog))
 
-write.csv(cog_by_atn, "tables/Table_Cognition_by_ATN.csv", row.names = FALSE)
+write.csv(cog_by_atn, "Tables/Table_Cognition_by_ATN.csv", row.names = FALSE)
 
 kable(cog_by_atn, digits = 2,
       caption = "Table 17: Cognitive Performance by ATN Profile") %>%
@@ -1620,7 +1677,7 @@ cog_atn_race <- final %>%
     values_from = c(N, Mean_Cog, SD_Cog)
   )
 
-write.csv(cog_atn_race, "tables/Table_Cognition_by_ATN_Race.csv", row.names = FALSE)
+write.csv(cog_atn_race, "Tables/Table_Cognition_by_ATN_Race.csv", row.names = FALSE)
 
 kable(cog_atn_race, digits = 2,
       caption = "Table 18: Cognitive Performance by ATN, Stratified by Race") %>%
@@ -1649,9 +1706,9 @@ p_cog_gradients <- final %>%
 
 print(p_cog_gradients)
 
-ggsave("figures/png/Figure_Cognitive_Gradients.png", p_cog_gradients,
+ggsave("Figures/PNG_Figures/Figure_Cognitive_Gradients.png", p_cog_gradients,
        width = 12, height = 8, dpi = 300)
-ggsave("figures/tiff/Figure_Cognitive_Gradients.tiff", p_cog_gradients,
+ggsave("Figures/TIFF_Figures/Figure_Cognitive_Gradients.tiff", p_cog_gradients,
        width = 12, height = 8, dpi = 300, compression = "lzw")
 ```
 
@@ -1689,7 +1746,7 @@ race_interactions <- tidy(race_interaction_model, conf.int = TRUE) %>%
     P_Value = p.value
   )
 
-write.csv(race_interactions, "tables/Table_Race_Biomarker_Interactions.csv", row.names = FALSE)
+write.csv(race_interactions, "Tables/Table_Race_Biomarker_Interactions.csv", row.names = FALSE)
 
 kable(race_interactions, digits = 3,
       caption = "Table 19: Race × Biomarker Interactions") %>%
@@ -1728,9 +1785,9 @@ p_race_amyloid <- ggplot(pred_amyloid,
 
 print(p_race_amyloid)
 
-ggsave("figures/png/Figure_Race_Amyloid_Interaction.png", p_race_amyloid,
+ggsave("Figures/PNG_Figures/Figure_Race_Amyloid_Interaction.png", p_race_amyloid,
        width = 12, height = 8, dpi = 300)
-ggsave("figures/tiff/Figure_Race_Amyloid_Interaction.tiff", p_race_amyloid,
+ggsave("Figures/TIFF_Figures/Figure_Race_Amyloid_Interaction.tiff", p_race_amyloid,
        width = 12, height = 8, dpi = 300, compression = "lzw")
 
 # ---------------------------------------------------------
@@ -1766,9 +1823,9 @@ p_race_tau <- ggplot(pred_tau,
 
 print(p_race_tau)
 
-ggsave("figures/png/Figure_Race_Tau_Interaction.png", p_race_tau,
+ggsave("Figures/PNG_Figures/Figure_Race_Tau_Interaction.png", p_race_tau,
        width = 12, height = 8, dpi = 300)
-ggsave("figures/tiff/Figure_Race_Tau_Interaction.tiff", p_race_tau,
+ggsave("Figures/TIFF_Figures/Figure_Race_Tau_Interaction.tiff", p_race_tau,
        width = 12, height = 8, dpi = 300, compression = "lzw")
 
 # ---------------------------------------------------------
@@ -1804,9 +1861,9 @@ p_race_neuro <- ggplot(pred_neuro,
 
 print(p_race_neuro)
 
-ggsave("figures/png/Figure_Race_N_Interaction.png", p_race_neuro,
+ggsave("Figures/PNG_Figures/Figure_Race_N_Interaction.png", p_race_neuro,
        width = 12, height = 8, dpi = 300)
-ggsave("figures/tiff/Figure_Race_N_Interaction.tiff", p_race_neuro,
+ggsave("Figures/TIFF_Figures/Figure_Race_N_Interaction.tiff", p_race_neuro,
        width = 12, height = 8, dpi = 300, compression = "lzw")
 ```
 
@@ -1902,13 +1959,13 @@ svg_obj <- DiagrammeRsvg::export_svg(conceptual_diagram)
 
 # Save PNG
 rsvg_png(charToRaw(svg_obj),
-         file = "figures/png/Figure_Conceptual_Diagram.png",
+         file = "Figures/PNG_Figures/Figure_Conceptual_Diagram.png",
          width = 4200, height = 3000)
 
 # Save tif
 bitmap <- rsvg(charToRaw(svg_obj), width = 4200, height = 3000)
 
-ggsave("figures/tiff/Figure_Conceptual_Diagram.tiff",
+ggsave("Figures/TIFF_Figures/Figure_Conceptual_Diagram.tiff",
      width = 4200, height = 3000, units = "px", compression = "lzw")
 grid::grid.raster(bitmap)
 dev.off()
@@ -1953,7 +2010,7 @@ boot_ci_atn <- data.frame(
 ) %>%
   mutate(across(where(is.numeric), ~. * 100))
 
-write.csv(boot_ci_atn, "tables/Table_Bootstrap_ATN_Prevalence.csv", row.names = FALSE)
+write.csv(boot_ci_atn, "Tables/Table_Bootstrap_ATN_Prevalence.csv", row.names = FALSE)
 
 kable(boot_ci_atn, digits = 2,
       caption = "Table 20: Bootstrap Confidence Intervals - ATN Prevalence") %>%
@@ -1987,7 +2044,7 @@ boot_ci_reg <- data.frame(
   CI_Upper = apply(boot_results_reg$t, 2, quantile, probs = 0.975, na.rm = TRUE)
 )
 
-write.csv(boot_ci_reg, "tables/Table_Bootstrap_Regression_Coefficients.csv", row.names = FALSE)
+write.csv(boot_ci_reg, "Tables/Table_Bootstrap_Regression_Coefficients.csv", row.names = FALSE)
 
 kable(boot_ci_reg, digits = 3,
       caption = "Table 21: Bootstrap Confidence Intervals - Regression Coefficients") %>%
@@ -2078,10 +2135,10 @@ p_cutpoint_heatmap <- ggplot(
 
 print(p_cutpoint_heatmap)
 
-ggsave("figures/png/Figure_Cutpoint_Sensitivity.png", p_cutpoint_heatmap,
+ggsave("Figures/PNG_Figures/Figure_Cutpoint_Sensitivity.png", p_cutpoint_heatmap,
        width = 12, height = 8, dpi = 300)
 
-ggsave("figures/tiff/Figure_Cutpoint_Sensitivity.tiff", p_cutpoint_heatmap,
+ggsave("Figures/TIFF_Figures/Figure_Cutpoint_Sensitivity.tiff", p_cutpoint_heatmap,
        width = 12, height = 8, dpi = 300, compression = "lzw")
 ```
 
@@ -2149,10 +2206,10 @@ results_summary <- list(
 )
 
 # Save as RDS
-saveRDS(results_summary, "results/results_summary.rds")
+saveRDS(results_summary, "Results/results_summary.rds")
 
 # Save as text
-sink("results/results_summary.txt")
+sink("Results/results_summary.txt")
 
 cat(strrep("=", 80), "\n")
 cat("RESULTS SUMMARY: ATN EQUITY & TRANSPORTABILITY ANALYSIS\n")
@@ -2202,7 +2259,7 @@ vascular_by_race <- final %>%
   ) %>%
   arrange(desc(Pct_Any_CVD))
 
-write.csv(vascular_by_race, "tables/Table_S1_Vascular_Comorbidity_by_Race.csv", row.names = FALSE)
+write.csv(vascular_by_race, "Tables/Table_S1_Vascular_Comorbidity_by_Race.csv", row.names = FALSE)
 
 kable(vascular_by_race, digits = 1,
       caption = "Supplementary Table S1: Vascular Comorbidity Prevalence by Race/Ethnicity") %>%
@@ -2220,7 +2277,7 @@ vascular_by_race_sex <- final %>%
     .groups = "drop"
   )
 
-write.csv(vascular_by_race_sex, "tables/Table_S2_Vascular_by_Race_Sex.csv", row.names = FALSE)
+write.csv(vascular_by_race_sex, "Tables/Table_S2_Vascular_by_Race_Sex.csv", row.names = FALSE)
 ```
 
 
@@ -2267,7 +2324,7 @@ comparison_vascular <- bind_rows(base_results, vascular_results) %>%
   select(Model, Biomarker, Estimate = estimate, SE = std.error,
          CI_Lower = conf.low, CI_Upper = conf.high, P_Value = p.value)
 
-write.csv(comparison_vascular, "tables/Table_S3_Vascular_Adjusted_Associations.csv", row.names = FALSE)
+write.csv(comparison_vascular, "Tables/Table_S3_Vascular_Adjusted_Associations.csv", row.names = FALSE)
 
 kable(comparison_vascular, digits = 3,
       caption = "Supplementary Table S3: Biomarker-Cognition Associations With/Without Vascular Adjustment") %>%
@@ -2298,9 +2355,9 @@ p_vascular_comparison <- ggplot(comparison_vascular,
 
 print(p_vascular_comparison)
 
-ggsave("figures/png/Figure_S1_Vascular_Adjustment_Comparison.png", p_vascular_comparison,
+ggsave("Figures/PNG_Figures/Figure_S1_Vascular_Adjustment_Comparison.png", p_vascular_comparison,
        width = 12, height = 8, dpi = 300)
-ggsave("figures/tiff/Figure_S1_Vascular_Adjustment_Comparison.tiff", p_vascular_comparison,
+ggsave("Figures/TIFF_Figures/Figure_S1_Vascular_Adjustment_Comparison.tiff", p_vascular_comparison,
        width = 12, height = 8, dpi = 300, compression = "lzw")
 ```
 
@@ -2351,7 +2408,7 @@ cvd_stratified_results <- bind_rows(cvd_strata_models) %>%
   select(CVD_Status, N, Biomarker, Estimate = estimate, SE = std.error,
          CI_Lower = conf.low, CI_Upper = conf.high, P_Value = p.value)
 
-write.csv(cvd_stratified_results, "tables/Table_S4_CVD_Stratified_Associations.csv", row.names = FALSE)
+write.csv(cvd_stratified_results, "Tables/Table_S4_CVD_Stratified_Associations.csv", row.names = FALSE)
 
 kable(cvd_stratified_results, digits = 3,
       caption = "Supplementary Table S4: Biomarker-Cognition Associations Stratified by CVD Status") %>%
@@ -2381,9 +2438,9 @@ p_cvd_stratified <- ggplot(cvd_stratified_results,
 
 print(p_cvd_stratified)
 
-ggsave("figures/png/Figure_S2_CVD_Stratified_Associations.png", p_cvd_stratified,
+ggsave("Figures/PNG_Figures/Figure_S2_CVD_Stratified_Associations.png", p_cvd_stratified,
        width = 12, height = 8, dpi = 300)
-ggsave("figures/tiff/Figure_S2_CVD_Stratified_Associations.tiff", p_cvd_stratified,
+ggsave("Figures/TIFF_Figures/Figure_S2_CVD_Stratified_Associations.tiff", p_cvd_stratified,
        width = 12, height = 8, dpi = 300, compression = "lzw")
 ```
 
@@ -2405,13 +2462,14 @@ calibration_model <- glm(
 final_calibration <- final %>%
   filter(Complete_Case) %>%
   mutate(
-    Predicted_Risk = predict(calibration_model, type = "response"),
-    Risk_Decile = ntile(Predicted_Risk, 10)
+    Predicted_Risk = predict(calibration_model, type = "response")
   )
 
-# Calculate observed vs predicted by race and decile
+# The model has three yes/no predictors, so it predicts at most 8 distinct risks.
+# Deciles would split people with the same prediction at random, so group by the
+# predicted value itself (one point per ATN combination per race).
 calibration_data <- final_calibration %>%
-  group_by(Race_Ethnicity, Risk_Decile) %>%
+  group_by(Race_Ethnicity, Predicted_Risk) %>%
   summarise(
     N = n(),
     Predicted = mean(Predicted_Risk, na.rm = TRUE),
@@ -2420,14 +2478,14 @@ calibration_data <- final_calibration %>%
   ) %>%
   filter(N >= 10)  # Minimum 10 per cell
 
-write.csv(calibration_data, "tables/Table_S5_Calibration_Data.csv", row.names = FALSE)
+write.csv(calibration_data, "Tables/Table_S5_Calibration_Data.csv", row.names = FALSE)
 
 # Calibration plot
 p_calibration <- ggplot(calibration_data,
                        aes(x = Predicted, y = Observed, color = Race_Ethnicity)) +
   geom_point(aes(size = N), alpha = 0.6) +
   geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "black") +
-  geom_smooth(method = "loess", se = FALSE, linewidth = 1, formula = y ~ x) +
+  geom_line(linewidth = 0.8) +
   scale_color_brewer(palette = "Dark2") +
   scale_size_continuous(range = c(2, 8)) +
   coord_cartesian(xlim = c(0, 0.5), ylim = c(0, 0.5)) +
@@ -2438,16 +2496,16 @@ p_calibration <- ggplot(calibration_data,
     x = "Predicted Risk of Cognitive Impairment",
     y = "Observed Rate of Cognitive Impairment",
     color = "Race/Ethnicity",
-    size = "N per Decile"
+    size = "N per point"
   ) +
   theme_minimal(base_size = 12) +
   theme(legend.position = "right")
 
 print(p_calibration)
 
-ggsave("figures/png/Figure_S3_Calibration_by_Race.png", p_calibration,
+ggsave("Figures/PNG_Figures/Figure_S3_Calibration_by_Race.png", p_calibration,
        width = 12, height = 8, dpi = 300)
-ggsave("figures/tiff/Figure_S3_Calibration_by_Race.tiff", p_calibration,
+ggsave("Figures/TIFF_Figures/Figure_S3_Calibration_by_Race.tiff", p_calibration,
        width = 12, height = 8, dpi = 300, compression = "lzw")
 
 # Calibration statistics
@@ -2457,12 +2515,17 @@ calibration_stats <- final_calibration %>%
     N = n(),
     Mean_Predicted = mean(Predicted_Risk, na.rm = TRUE),
     Mean_Observed = mean(CogImp_2016, na.rm = TRUE),
-    Calibration_Slope = coef(lm(CogImp_2016 ~ Predicted_Risk))[2],
-    Calibration_Intercept = coef(lm(CogImp_2016 ~ Predicted_Risk))[1],
+    # Logistic recalibration on the log-odds scale (a linear model on the probability
+    # scale is not a calibration slope). Slope 1 = predictions spread as much as the
+    # outcomes do; calibration-in-the-large 0 = right on average.
+    Calibration_Slope = coef(glm(CogImp_2016 ~ qlogis(Predicted_Risk),
+                                 family = binomial()))[2],
+    Calibration_in_the_Large = coef(glm(CogImp_2016 ~ 1, offset = qlogis(Predicted_Risk),
+                                        family = binomial()))[1],
     .groups = "drop"
   )
 
-write.csv(calibration_stats, "tables/Table_S6_Calibration_Statistics.csv", row.names = FALSE)
+write.csv(calibration_stats, "Tables/Table_S6_Calibration_Statistics.csv", row.names = FALSE)
 
 kable(calibration_stats, digits = 3,
       caption = "Supplementary Table S6: Calibration Statistics by Race/Ethnicity") %>%
@@ -2673,7 +2736,7 @@ optimal_cutpoints_comparison <- bind_rows(
 
 write.csv(
   optimal_cutpoints_comparison,
-  "tables/Table_S7_Optimal_Cutpoints_by_Race.csv",
+  "Tables/Table_S7_Optimal_Cutpoints_by_Race.csv",
   row.names = FALSE
 )
 
@@ -2722,13 +2785,13 @@ if (nrow(plot_overall) == 0 || nrow(plot_race) == 0) {
   print(p_cutpoint_comparison)
 
   ggsave(
-    "figures/png/Figure_S4_Optimal_Cutpoints_Comparison.png",
+    "Figures/PNG_Figures/Figure_S4_Optimal_Cutpoints_Comparison.png",
     p_cutpoint_comparison,
     width = 12, height = 8, dpi = 300
   )
 
   ggsave(
-    "figures/tiff/Figure_S4_Optimal_Cutpoints_Comparison.tiff",
+    "Figures/TIFF_Figures/Figure_S4_Optimal_Cutpoints_Comparison.tiff",
     p_cutpoint_comparison,
     width = 12, height = 8, dpi = 300,
     compression = "lzw"
@@ -2747,7 +2810,7 @@ if (nrow(plot_overall) == 0 || nrow(plot_race) == 0) {
 
 fairness_landscape <- final %>%
   filter(
-    Race_Ethnicity %in% c("White", "Black"),
+    Race_Ethnicity %in% c("White", "Black", "Hispanic"),
     !is.na(Education),
     !is.na(Predicted_High_Risk),
     !is.na(Actual_Outcome)
@@ -2761,9 +2824,10 @@ fairness_landscape <- final %>%
     N_Impaired = sum(Actual_Outcome),
     .groups = "drop"
   ) %>%
-  filter(N >= 20)  # Minimum cell size for stability
+  # TPR is computed among impaired people only, so the minimum is on them
+  filter(N_Impaired >= 10)
 
-write.csv(fairness_landscape, "tables/Table_S8_Fairness_Landscape.csv", row.names = FALSE)
+write.csv(fairness_landscape, "Tables/Table_S8_Fairness_Landscape.csv", row.names = FALSE)
 
 # Create heatmap
 p_fairness_heatmap <- fairness_landscape %>%
@@ -2773,18 +2837,18 @@ p_fairness_heatmap <- fairness_landscape %>%
   ) %>%
   ggplot(aes(x = Education, y = Group, fill = TPR)) +
   geom_tile(color = "white", linewidth = 1) +
-  geom_text(aes(label = sprintf("%.1f%%\n(n=%d)", TPR*100, N)),
+  geom_text(aes(label = sprintf("%.0f%%\n(%d/%d)", TPR*100, TP, N_Impaired)),
             color = "white", fontface = "bold", size = 3) +
   scale_fill_viridis_c(
     option = "plasma",
-    limits = c(0, 0.35),
+    # No fixed upper limit: the old limit of 35% turned higher TPRs grey
     labels = scales::percent,
     na.value = "gray80"
   ) +
   labs(
     title = expression(bold("Biomarker Sensitivity Landscape Across Intersectional Groups")),
     subtitle = "True Positive Rate (%) for detecting cognitive impairment via A+T+ biomarker profile",
-    caption = "Cell values show TPR% and sample size. Higher TPR = better sensitivity.",
+    caption = "Cell values show TPR and A+T+ / impaired. Cells with fewer than 10 impaired people are left out.",
     x = "Educational Attainment",
     y = "Race × Sex Group",
     fill = "True Positive\nRate (TPR)"
@@ -2798,9 +2862,9 @@ p_fairness_heatmap <- fairness_landscape %>%
 
 print(p_fairness_heatmap)
 
-ggsave("figures/png/Figure_Main_Fairness_Heatmap.png", p_fairness_heatmap,
+ggsave("Figures/PNG_Figures/Figure_Main_Fairness_Heatmap.png", p_fairness_heatmap,
        width = 12, height = 8, dpi = 300)
-ggsave("figures/tiff/Figure_Main_Fairness_Heatmap.tiff", p_fairness_heatmap,
+ggsave("Figures/TIFF_Figures/Figure_Main_Fairness_Heatmap.tiff", p_fairness_heatmap,
        width = 12, height = 8, dpi = 300, compression = "lzw")
 ```
 
@@ -2824,7 +2888,7 @@ cohort_comparison <- data.frame(
 
 write.csv(
   cohort_comparison,
-  "tables/Table_S9_Cohort_Comparison.csv",
+  "Tables/Table_S9_Cohort_Comparison.csv",
   row.names = FALSE
 )
 
@@ -2853,22 +2917,22 @@ cat("ANALYSIS COMPLETE\n")
 cat(strrep("=", 80), "\n\n")
 
 cat("Tables generated:\n")
-list.files("tables", pattern = "\\.csv$", full.names = FALSE) %>%
+list.files("Tables", pattern = "\\.csv$", full.names = FALSE) %>%
   paste("  -", .) %>%
   cat(sep = "\n")
 
 cat("\n\nFigures generated (PNG):\n")
-list.files("figures/png", pattern = "\\.png$", full.names = FALSE) %>%
+list.files("Figures/PNG_Figures", pattern = "\\.png$", full.names = FALSE) %>%
   paste("  -", .) %>%
   cat(sep = "\n")
 
 cat("\n\nFigures generated (tif):\n")
-list.files("figures/tiff", pattern = "\\.tiff$", full.names = FALSE) %>%
+list.files("Figures/TIFF_Figures", pattern = "\\.tiff$", full.names = FALSE) %>%
   paste("  -", .) %>%
   cat(sep = "\n")
 
 cat("\n\nResults files:\n")
-list.files("results", full.names = FALSE) %>%
+list.files("Results", full.names = FALSE) %>%
   paste("  -", .) %>%
   cat(sep = "\n")
 
